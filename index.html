@@ -50,6 +50,7 @@ svg{display:block;fill:currentColor;flex:0 0 auto}
 .rd.d{background:var(--t1);border-radius:2px;width:10px;height:10px;transform:rotate(45deg)}
 .rl{flex:1;width:0;border-left:2px dotted var(--bd);margin:5px 0}
 .dfs{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
+.dfs>div{position:relative} /* 候補リストを各入力欄の真下に出す */
 .df{position:relative;display:flex;align-items:center;background:var(--hv);border-radius:8px;transition:box-shadow .15s,background .15s}
 .df:focus-within{background:var(--sf);box-shadow:var(--sh1)}
 .df input{flex:1;min-width:0;border:none;outline:none;background:none;padding:11px 4px 11px 14px;font-size:15px}
@@ -251,6 +252,11 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
   }
   #panel.peek{transform:translateY(calc(100% - var(--peek,214px)))}
   #panel.full{transform:translateY(0)}
+  /* キーボード表示中：見えている範囲いっぱいにパネルを出し、下が切れないようにする */
+  body.kb #panel{top:0;max-height:none;border-radius:0;transition:none}
+  body.kb #panel.peek{transform:translateY(0)}
+  body.kb .p-scroll{max-height:none}
+  body.kb .grip{display:none}
   .grip{display:block;width:34px;height:4px;border-radius:2px;background:var(--bd);margin:6px auto 0;flex:0 0 auto}
   .hd{padding:0 6px 2px 14px;border-bottom:none}
   .hd h1{font-size:15px}
@@ -1539,6 +1545,25 @@ function syncPanelMode(){
     p.classList.add(S.route?'full':'peek');
   }
 }
+/** スマホでキーボードが出たら、見えている高さに画面を合わせる（iOS Safari対策） */
+function initKeyboardFit(){
+  const vv=window.visualViewport;
+  if(!vv)return;
+  const app=$('app');
+  const fit=()=>{
+    const open=window.innerWidth<900&&vv.height<window.innerHeight-120;
+    document.body.classList.toggle('kb',open);
+    if(open){
+      app.style.top=vv.offsetTop+'px';app.style.height=vv.height+'px';app.style.bottom='auto';
+      const a=document.activeElement;
+      if(a&&a.scrollIntoView&&$('panel').contains(a))setTimeout(()=>a.scrollIntoView({block:'nearest'}),50);
+    }else{
+      app.style.top='';app.style.height='';app.style.bottom='';
+    }
+  };
+  vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit);
+  fit();
+}
 function initSheet(){
   const p=$('panel'),g=$('grip');
   let y0=null,t0=0;
@@ -1736,6 +1761,7 @@ function init(){
 
   MapView.init();
   initSheet();
+  initKeyboardFit();
   syncPanelMode();
   window.addEventListener('resize',syncPanelMode);
   renderModes();
