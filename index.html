@@ -167,6 +167,27 @@ svg{display:block;fill:currentColor;flex:0 0 auto}
 .li-x:hover{background:var(--bd)}
 .empty{padding:32px 16px;text-align:center;color:var(--t3);font-size:13px}
 .lact{display:flex;gap:8px;padding:10px 12px 16px}
+.lfil{display:flex;align-items:center;gap:10px;padding:10px 16px 4px}
+.lfil select{padding:7px 10px;border:1px solid var(--bd);border-radius:6px;background:var(--sf);outline:none}
+.lfil .sum{flex:1;text-align:right;font-size:12.5px;color:var(--t2);font-variant-numeric:tabular-nums}
+.lfil .sum b{color:var(--t1);font-weight:600}
+.li-m{font-size:11.5px;color:var(--t2);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 片道・往復の切替 */
+.seg{display:inline-flex;border:1px solid var(--bd);border-radius:16px;overflow:hidden;flex:0 0 auto}
+.seg button{padding:5px 12px;font-size:12px;color:var(--t2)}
+.seg button.on{background:var(--ac);color:#fff}
+.rtop{display:flex;align-items:flex-start;gap:10px}
+.rtop>div:first-child{flex:1;min-width:0}
+
+/* 記録の日付・用件 */
+.recf{display:flex;gap:10px;padding:12px 16px 4px;border-top:1px solid var(--bd)}
+.recf .fld{margin-bottom:8px;min-width:0}
+.recf .fld:first-child{flex:0 0 140px}
+.recf .fld:last-child{flex:1}
+.hm-row{display:flex;gap:8px}
+.hm-row input{flex:1;min-width:0}
+.hm-row .out{flex:0 0 auto;min-width:0;padding:0 14px}
 
 /* ============ 地図まわり ============ */
 .leaflet-control-attribution{font-size:10px!important;background:rgba(255,255,255,.75)!important}
@@ -321,11 +342,15 @@ svg{display:block;fill:currentColor;flex:0 0 auto}
           <button class="ltab on" data-list="hist">履歴</button>
           <button class="ltab" data-list="fav">お気に入り</button>
         </div>
+        <div class="lfil" id="listFil" style="display:none">
+          <select id="selMonth" aria-label="表示する月"></select>
+          <span class="sum" id="sumTxt"></span>
+        </div>
         <div id="listBody"></div>
         <div class="lact" id="listAct" style="display:none">
           <button class="out pri" id="btnCopyAll">
             <svg width="15" height="15" viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 00-2 2v14h2V3h12zm3 4H8a2 2 0 00-2 2v14c0 1.1.9 2 2 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11z"/></svg>
-            全件コピー
+            <span id="copyAllTxt">表示中をコピー</span>
           </button>
           <button class="out" id="btnCsv">CSV</button>
           <button class="out" id="btnClear">消去</button>
@@ -341,6 +366,13 @@ svg{display:block;fill:currentColor;flex:0 0 auto}
   <div class="md-in">
     <div class="md-h"><h2>設定</h2><button class="ib" data-x="mdCfg">✕</button></div>
     <div class="md-b">
+      <div class="fld"><label>いつもの出発地（開いたときに自動で入ります）</label>
+        <div class="hm-row">
+          <input type="text" id="cfgHome" readonly placeholder="未登録">
+          <button class="out" id="btnHomeSet">今の出発地を登録</button>
+          <button class="out" id="btnHomeClr">解除</button>
+        </div>
+      </div>
       <div class="fld2">
         <div class="fld"><label>燃費 (km/L)</label><input type="number" id="cfgEff" step="0.1" min="0.1" value="12"></div>
         <div class="fld"><label>ガソリン単価 (円/L)</label><input type="number" id="cfgPrice" step="1" min="1" value="175"></div>
@@ -640,7 +672,39 @@ const Core = {
     return rows.map(r=>r.map(e).join(',')).join('\r\n');
   },
   SHEET_HEADER:['日付','出発地','訪問先','手段','片道km','往復km','所要分',
-                '高速km','高速料金','ガソリン代','運賃','合計','会社支給','過不足'],
+                '高速km','高速料金','ガソリン代','運賃','合計','会社支給','過不足','用件'],
+
+  /* --------- 日付・月まとめ --------- */
+  ymdLocal(d){
+    d=d?new Date(d):new Date();
+    if(isNaN(d))d=new Date();
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  },
+  /** 'YYYY-MM-DD' を現地時刻の正午として保存する（日付がずれないように） */
+  dateFromYmd(ymd){
+    return /^\d{4}-\d{2}-\d{2}$/.test(String(ymd||''))?`${ymd}T12:00:00`:new Date().toISOString();
+  },
+  monthKey(date){return this.ymdLocal(date).slice(0,7)},
+  monthLabel(ym){const [y,m]=String(ym).split('-');return `${y}年${Number(m)}月`},
+  listMonths(records){
+    return [...new Set((records||[]).map(r=>this.monthKey(r.date)))].sort().reverse();
+  },
+  filterByMonth(records,ym){
+    if(!ym||ym==='all')return (records||[]).slice();
+    return (records||[]).filter(r=>this.monthKey(r.date)===ym);
+  },
+  sortByDate(records,asc){
+    const t=r=>{const v=new Date(r.date).getTime();return isNaN(v)?0:v};
+    return (records||[]).slice().sort((a,b)=>{
+      const d=asc?t(a)-t(b):t(b)-t(a);
+      return d!==0?d:(asc?(a.id||0)-(b.id||0):(b.id||0)-(a.id||0));
+    });
+  },
+  sumTotal(records){return (records||[]).reduce((s,r)=>s+(Number(r.total)||0),0)},
+  isDuplicate(records,rec){
+    return (records||[]).some(r=>this.ymdLocal(r.date)===this.ymdLocal(rec.date)&&r.origin===rec.origin&&
+      r.dest===rec.dest&&r.mode===rec.mode&&Number(r.total)===Number(rec.total));
+  },
   toSheetRow(rec){
     const mn={car:'車',transit:'電車',walk:'徒歩',bike:'自転車'}[rec.mode]||rec.mode;
     const d=rec.date?new Date(rec.date):new Date();
@@ -652,7 +716,7 @@ const Core = {
       rec.highwayKm?rec.highwayKm.toFixed(1):'0.0',
       rec.toll!=null?rec.toll:0, rec.fuel!=null?rec.fuel:0,
       rec.fare!=null?rec.fare:0, rec.total!=null?rec.total:0,
-      rec.company!=null?rec.company:'', rec.diff!=null?rec.diff:''];
+      rec.company!=null?rec.company:'', rec.diff!=null?rec.diff:'', rec.memo||''];
   },
   recordsToTsv(records,withHeader){
     const rows=records.map(r=>this.toSheetRow(r));
@@ -757,6 +821,7 @@ const cfgStore =new Store('tc3_cfg',{eff:12,price:175,rate:null,cls:'normal',dis
 const histStore=new Store('tc3_hist',[]);
 const favStore =new Store('tc3_fav',[]);
 const memoStore=new Store('tc3_memo',{});
+const homeStore=new Store('tc3_home',null);
 
 /* ==========================================================================
    状態
@@ -765,7 +830,8 @@ const S={
   mode:'car', origin:null, dest:null, route:null,
   tollOneWay:0, fareOneWay:0, transfers:0,
   tollAuto:false, fareAuto:false, tollMemo:false, fareMemo:false,
-  listTab:'hist', listOpen:false, bkdOpen:false,
+  listTab:'hist', listOpen:false, bkdOpen:false, histMonth:null,
+  recDate:Core.ymdLocal(), recMemo:'', memoAuto:false, searching:false,
   cfg:cfgStore.get()
 };
 
@@ -835,8 +901,8 @@ const MapView={
    住所オートコンプリート
    ========================================================================== */
 class Picker{
-  constructor(input,box,status,onPick){
-    this.input=input;this.box=box;this.status=status;this.onPick=onPick;
+  constructor(input,box,status,onPick,onChosen){
+    this.input=input;this.box=box;this.status=status;this.onPick=onPick;this.onChosen=onChosen;
     this.timer=null;this.idx=-1;this.items=[];this.seq=0;
     input.addEventListener('input',()=>this.onInput());
     input.addEventListener('keydown',e=>this.onKey(e));
@@ -886,6 +952,7 @@ class Picker{
     const c=this.items[i]; if(!c)return;
     this.input.value=c.address; this.onPick(c);
     setSt(this.status,'ok','確定：'+c.address); this.close();
+    if(this.onChosen)this.onChosen(c);
   }
   setConfirmed(loc){
     clearTimeout(this.timer); this.seq++; this.items=[]; this.close();
@@ -1102,12 +1169,17 @@ function renderResult(){
 
   box.innerHTML=`
     <div class="rcard">
-      <div class="rhead">
-        <div class="rmain">
-          <span class="rdist">${cur.distanceKm.toFixed(1)} km</span>
-          <span class="rtime">${Core.fmtDuration(cur.durationMin)}</span>
+      <div class="rhead rtop">
+        <div>
+          <div class="rmain">
+            <span class="rdist">${cur.distanceKm.toFixed(1)} km</span>
+            <span class="rtime">${Core.fmtDuration(cur.durationMin)}</span>
+          </div>
+          <div class="rtag">${S.mode==='transit'?'直線距離':srcTag}${rt?' ・ 往復で計算':' ・ 片道で計算'}</div>
         </div>
-        <div class="rtag">${S.mode==='transit'?'直線距離':srcTag}${rt?' ・ 往復で計算':' ・ 片道で計算'}</div>
+        <div class="seg" role="group" aria-label="片道・往復">
+          <button data-rt="0" class="${rt?'':'on'}">片道</button><button data-rt="1" class="${rt?'on':''}">往復</button>
+        </div>
       </div>
       <div class="rbody">${body}</div>
       ${note?`<p class="note">${note}</p>`:''}
@@ -1117,6 +1189,10 @@ function renderResult(){
           <svg class="arw" width="18" height="18" viewBox="0 0 24 24"><path d="M7.4 8.6L12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg>
         </button>
         <div class="bkd-b${S.bkdOpen?' on':''}" id="bkdB">${bkdHtml()}</div>
+      </div>
+      <div class="recf">
+        <div class="fld"><label for="inDate">日付</label><input type="date" id="inDate" value="${esc(S.recDate)}"></div>
+        <div class="fld"><label for="inMemo">用件・メモ</label><input type="text" id="inMemo" value="${esc(S.recMemo)}" placeholder="例：〇〇工務店 打合せ"></div>
       </div>
     </div>
     <div class="outs">
@@ -1141,6 +1217,14 @@ function renderResult(){
   const tr=$('inTrans');
   if(tr)tr.addEventListener('input',()=>{S.transfers=Number(tr.value)||0;rememberMemo({transfers:S.transfers})});
 
+  box.querySelectorAll('[data-rt]').forEach(b=>b.addEventListener('click',()=>{
+    $('cfgRound').checked=b.dataset.rt==='1'; readCfg();
+  }));
+  const dt=$('inDate');
+  dt.addEventListener('change',()=>{S.recDate=dt.value||Core.ymdLocal()});
+  const mm=$('inMemo');
+  mm.addEventListener('input',()=>{S.recMemo=mm.value;S.memoAuto=false});
+
   $('bkdH').addEventListener('click',()=>{
     S.bkdOpen=!S.bkdOpen;
     $('bkdH').classList.toggle('on',S.bkdOpen);
@@ -1150,7 +1234,7 @@ function renderResult(){
   $('btnSave').addEventListener('click',saveHistory);
   $('btnFavAdd').addEventListener('click',()=>{
     if(!S.dest){toast('訪問先が未確定です',true);return}
-    $('favAddr').value=S.dest.address;$('favLabel').value='';openMd('mdAdd');
+    $('favAddr').value=S.dest.address;$('favLabel').value=S.recMemo.trim();openMd('mdAdd');
   });
   renderModes();
 }
@@ -1171,15 +1255,34 @@ function saveHistory(){
   const cur=computeCurrent();
   if(!cur){toast('先に計算してください',true);return}
   const rec=Object.assign({},cur,{
-    id:Date.now(),date:new Date().toISOString(),
+    id:Date.now(),date:Core.dateFromYmd(S.recDate),
     origin:S.origin?S.origin.address:'(手入力)',
     dest:S.dest?S.dest.address:'(手入力)',
+    memo:S.recMemo.trim(),
     originLat:S.origin?S.origin.lat:null,originLng:S.origin?S.origin.lng:null,
     destLat:S.dest?S.dest.lat:null,destLng:S.dest?S.dest.lng:null
   });
-  const l=histStore.get(); l.unshift(rec); histStore.set(l.slice(0,200));
+  const l=histStore.get();
+  if(Core.isDuplicate(l,rec)&&!confirm('同じ日付・区間・金額の記録がすでにあります。もう一度保存しますか？'))return;
+  l.unshift(rec); histStore.set(l.slice(0,500));
+  S.histMonth=Core.monthKey(rec.date); S.listTab='hist';
+  document.querySelectorAll('.ltab').forEach(x=>x.classList.toggle('on',x.dataset.list==='hist'));
   if(!S.listOpen)toggleList(true);
-  renderList(); toast('履歴に保存しました');
+  renderList(); toast(`${Core.monthLabel(S.histMonth)}の履歴に保存しました`);
+}
+
+/** 履歴タブで今表示している記録（選んだ月・日付の新しい順） */
+function visibleHistory(){
+  return Core.sortByDate(Core.filterByMonth(histStore.get(),S.histMonth||'all'),false);
+}
+
+function renderMonthFilter(all){
+  const sel=$('selMonth'),months=Core.listMonths(all);
+  if(S.histMonth==null)S.histMonth=months.indexOf(Core.monthKey())>=0?Core.monthKey():'all';
+  if(S.histMonth!=='all'&&months.indexOf(S.histMonth)<0)S.histMonth=months[0]||'all';
+  sel.innerHTML=`<option value="all">すべての月</option>`+
+    months.map(m=>`<option value="${m}">${Core.monthLabel(m)}</option>`).join('');
+  sel.value=S.histMonth;
 }
 
 function toggleList(force){
@@ -1191,14 +1294,21 @@ function toggleList(force){
 function renderList(){
   const body=$('listBody'),act=$('listAct');
   if(S.listTab==='hist'){
-    const l=histStore.get();
+    const all=histStore.get();
+    $('listFil').style.display=all.length?'flex':'none';
+    if(!all.length){act.style.display='none';body.innerHTML='<div class="empty">履歴はまだありません</div>';return}
+    renderMonthFilter(all);
+    const l=visibleHistory();
+    $('sumTxt').innerHTML=`${l.length}件 ・ 合計 <b>${Core.yen(Core.sumTotal(l))}</b>`;
+    $('copyAllTxt').textContent=S.histMonth==='all'?'全件コピー':`${Core.monthLabel(S.histMonth)}分をコピー`;
     act.style.display=l.length?'flex':'none';
-    if(!l.length){body.innerHTML='<div class="empty">履歴はまだありません</div>';return}
+    if(!l.length){body.innerHTML='<div class="empty">この月の履歴はありません</div>';return}
     body.innerHTML=l.map(h=>`
       <div class="li">
         <svg width="18" height="18" viewBox="0 0 24 24"><path d="M13 3a9 9 0 00-9 9H1l3.9 3.9.07.14L9 12H6a7 7 0 117 7 6.9 6.9 0 01-4.9-2l-1.4 1.4A8.9 8.9 0 0013 21a9 9 0 000-18z"/></svg>
         <div class="li-tx" data-rid="${h.id}">
           <div class="li-t">${esc(h.origin)} → ${esc(h.dest)}</div>
+          ${h.memo?`<div class="li-m">${esc(h.memo)}</div>`:''}
           <div class="li-s">${new Date(h.date).toLocaleDateString('ja-JP')} ・ ${({car:'車',transit:'電車',walk:'徒歩',bike:'自転車'})[h.mode]} ・ ${h.distanceKm!=null?h.distanceKm.toFixed(1):'—'}km ・ ${Core.yen(h.total)}</div>
         </div>
         <button class="li-x" data-del="${h.id}" aria-label="削除">✕</button>
@@ -1209,7 +1319,7 @@ function renderList(){
     }));
     body.querySelectorAll('[data-rid]').forEach(b=>b.addEventListener('click',()=>reuse(Number(b.dataset.rid))));
   }else{
-    const l=favStore.get(); act.style.display='none';
+    const l=favStore.get(); act.style.display='none'; $('listFil').style.display='none';
     if(!l.length){body.innerHTML='<div class="empty">お気に入りはまだありません</div>';return}
     body.innerHTML=l.map(f=>`
       <div class="li">
@@ -1225,17 +1335,32 @@ function renderList(){
     }));
     body.querySelectorAll('[data-fid]').forEach(b=>b.addEventListener('click',()=>{
       const f=favStore.get().find(x=>x.id===Number(b.dataset.fid)); if(!f)return;
-      P.dest.setConfirmed({lat:f.lat,lng:f.lng,address:f.address});
-      toast('訪問先に設定しました');
+      pickFavorite(f);
     }));
   }
+}
+
+/** お気に入りを訪問先にする。用件欄に表示名を入れ、出発地が決まっていればそのまま検索する */
+function pickFavorite(f){
+  P.dest.setConfirmed({lat:f.lat,lng:f.lng,address:f.address});
+  if(!S.recMemo||S.memoAuto){S.recMemo=f.label;S.memoAuto=true}
+  if(!autoSearch())toast('訪問先に設定しました');
+}
+
+/** 出発地と訪問先がそろっていれば自動でルート検索する。検索したら true */
+function autoSearch(){
+  if(S.origin&&S.dest&&!S.searching){doSearch();return true}
+  return false;
 }
 
 function reuse(id){
   const h=histStore.get().find(x=>x.id===id); if(!h)return;
   if(h.originLat!=null)P.origin.setConfirmed({lat:h.originLat,lng:h.originLng,address:h.origin});
   if(h.destLat!=null)P.dest.setConfirmed({lat:h.destLat,lng:h.destLng,address:h.dest});
-  setMode(h.mode); toast('前回の条件を読み込みました');
+  S.recMemo=h.memo||''; S.memoAuto=false;
+  S.mode=h.mode;
+  document.querySelectorAll('#modes .mode').forEach(b=>b.classList.toggle('on',b.dataset.mode===h.mode));
+  if(!autoSearch()){setMode(h.mode);toast('前回の条件を読み込みました')}
 }
 
 /* ==========================================================================
@@ -1244,16 +1369,18 @@ function reuse(id){
 let copyScope='one';
 function openCopy(scope){
   copyScope=scope;
-  $('copyTitle').textContent = scope==='one'?'この結果を貼り付け':'履歴をまとめて貼り付け';
+  $('copyTitle').textContent = scope==='one'?'この結果を貼り付け':
+    (S.histMonth&&S.histMonth!=='all'?`${Core.monthLabel(S.histMonth)}分を貼り付け`:'履歴をまとめて貼り付け');
   refreshCopyText(); openMd('mdCopy');
 }
 function copyRecords(){
   if(copyScope==='one'){
     const cur=computeCurrent(); if(!cur)return[];
-    return [Object.assign({},cur,{date:new Date().toISOString(),
+    return [Object.assign({},cur,{date:Core.dateFromYmd(S.recDate),memo:S.recMemo.trim(),
       origin:S.origin?S.origin.address:'(手入力)',dest:S.dest?S.dest.address:'(手入力)'})];
   }
-  return histStore.get();
+  // 精算書に貼りやすいよう、表示中の月を日付の古い順で出す
+  return Core.sortByDate(visibleHistory(),true);
 }
 function refreshCopyText(){
   const recs=copyRecords();
@@ -1264,6 +1391,11 @@ function refreshCopyText(){
    検索
    ========================================================================== */
 async function doSearch(){
+  if(S.searching)return;
+  S.searching=true;
+  try{await runSearch()}finally{S.searching=false}
+}
+async function runSearch(){
   const btn=$('btnSearch'),txt=$('btnTxt');
   const pairs=[['origin','inOrigin','出発地'],['dest','inDest','訪問先']];
   for(const [key,inputId,label] of pairs){
@@ -1404,8 +1536,26 @@ function init(){
   ['cfgEff','cfgPrice','cfgRate','cfgClass','cfgDiscount','cfgUrban','cfgRound','cfgAvoid']
     .forEach(id=>$(id).addEventListener('change',readCfg));
 
-  P.origin=new Picker($('inOrigin'),$('candOrigin'),$('stOrigin'),v=>{S.origin=v});
-  P.dest  =new Picker($('inDest'),  $('candDest'),  $('stDest'),  v=>{S.dest=v});
+  P.origin=new Picker($('inOrigin'),$('candOrigin'),$('stOrigin'),v=>{S.origin=v},()=>autoSearch());
+  P.dest  =new Picker($('inDest'),  $('candDest'),  $('stDest'),  v=>{
+    S.dest=v;
+    // お気に入りから自動で入れた用件は、訪問先を打ち直したら消す
+    if(v===null&&S.memoAuto){S.recMemo='';S.memoAuto=false}
+  },()=>autoSearch());
+
+  // いつもの出発地
+  const showHome=()=>{const h=homeStore.get();$('cfgHome').value=h?h.address:''};
+  showHome();
+  const home=homeStore.get();
+  if(home&&home.address)P.origin.setConfirmed(home);
+  $('btnHomeSet').addEventListener('click',()=>{
+    if(!S.origin){toast('先に出発地を候補から確定してください',true);return}
+    homeStore.set({lat:S.origin.lat,lng:S.origin.lng,address:S.origin.address});
+    showHome(); toast('いつもの出発地に登録しました');
+  });
+  $('btnHomeClr').addEventListener('click',()=>{homeStore.set(null);showHome();toast('いつもの出発地を解除しました')});
+
+  $('selMonth').addEventListener('change',e=>{S.histMonth=e.target.value;renderList()});
 
   $('btnSearch').addEventListener('click',doSearch);
   [$('inOrigin'),$('inDest')].forEach(el=>el.addEventListener('keydown',e=>{
@@ -1469,8 +1619,8 @@ function init(){
       </div>`).join(''):'<div class="empty">お気に入りはまだありません</div>';
     $('favList').querySelectorAll('[data-pick]').forEach(b=>b.addEventListener('click',()=>{
       const f=l.find(x=>x.id===Number(b.dataset.pick)); if(!f)return;
-      P.dest.setConfirmed({lat:f.lat,lng:f.lng,address:f.address});
       closeMd('mdFav');
+      pickFavorite(f);
     }));
     openMd('mdFav');
   });
@@ -1497,20 +1647,25 @@ function init(){
   });
 
   $('btnCsv').addEventListener('click',()=>{
-    const l=histStore.get();
+    const l=Core.sortByDate(visibleHistory(),true);
     if(!l.length){toast('履歴がありません',true);return}
     const csv='\uFEFF'+Core.recordsToCsv(l);
     const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
     const a=document.createElement('a');
     a.href=URL.createObjectURL(blob);
-    a.download=`交通費_${new Date().toISOString().slice(0,10)}.csv`;
+    a.download=`交通費_${S.histMonth&&S.histMonth!=='all'?S.histMonth:Core.ymdLocal()}.csv`;
     document.body.appendChild(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(a.href),1000);
     toast('CSVをダウンロードしました');
   });
 
   $('btnClear').addEventListener('click',()=>{
-    if(confirm('履歴をすべて削除しますか？')){histStore.set([]);renderList();toast('履歴を削除しました')}
+    const m=S.histMonth;
+    if(m&&m!=='all'){
+      if(confirm(`${Core.monthLabel(m)}の履歴を削除しますか？（ほかの月は残ります）`)){
+        histStore.set(histStore.get().filter(r=>Core.monthKey(r.date)!==m));renderList();toast('履歴を削除しました');
+      }
+    }else if(confirm('履歴をすべて削除しますか？')){histStore.set([]);renderList();toast('履歴を削除しました')}
   });
 
   MapView.init();
