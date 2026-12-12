@@ -50,6 +50,7 @@ svg{display:block;fill:currentColor;flex:0 0 auto}
 .rd.d{background:var(--t1);border-radius:2px;width:10px;height:10px;transform:rotate(45deg)}
 .rl{flex:1;width:0;border-left:2px dotted var(--bd);margin:5px 0}
 .dfs{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
+.dfs>div{position:relative} /* 候補リストを各入力欄の真下に出す */
 .df{position:relative;display:flex;align-items:center;background:var(--hv);border-radius:8px;transition:box-shadow .15s,background .15s}
 .df:focus-within{background:var(--sf);box-shadow:var(--sh1)}
 .df input{flex:1;min-width:0;border:none;outline:none;background:none;padding:11px 4px 11px 14px;font-size:15px}
@@ -74,7 +75,8 @@ svg{display:block;fill:currentColor;flex:0 0 auto}
 .st.ok{color:#188038}.st.ng{color:#c5221f}.st.wait{color:var(--t3)}
 
 /* ============ 交通手段バー ============ */
-.modes{display:flex;border-bottom:1px solid var(--bd);padding:0 6px;flex:0 0 auto}
+.modes{display:flex;border-bottom:1px solid var(--bd);padding:0 6px;flex:0 0 auto;
+  position:sticky;top:0;z-index:5;background:var(--sf)}
 .mode{flex:1;padding:9px 2px 7px;display:flex;flex-direction:column;align-items:center;gap:2px;
   color:var(--t2);border-bottom:3px solid transparent;margin-bottom:-1px;transition:color .15s}
 .mode:hover{color:var(--t1)}
@@ -185,6 +187,11 @@ svg{display:block;fill:currentColor;flex:0 0 auto}
 .recf .fld{margin-bottom:8px;min-width:0}
 .recf .fld:first-child{flex:0 0 140px}
 .recf .fld:last-child{flex:1}
+.recf input{min-width:0;max-width:100%}
+input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;display:block;min-height:40px;line-height:1.2}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+.rcost{font-size:22px;font-weight:500;font-variant-numeric:tabular-nums}
+.rcost small{font-size:12px;color:var(--t2);font-weight:400;margin-left:3px}
 .hm-row{display:flex;gap:8px}
 .hm-row input{flex:1;min-width:0}
 .hm-row .out{flex:0 0 auto;min-width:0;padding:0 14px}
@@ -240,16 +247,57 @@ svg{display:block;fill:currentColor;flex:0 0 auto}
   #app{display:block}
   #panel{
     position:absolute;left:0;right:0;bottom:0;top:auto;width:auto;height:auto;
-    max-height:92%;border-radius:14px 14px 0 0;box-shadow:0 -2px 12px rgba(60,64,67,.22);
+    max-height:74%;border-radius:14px 14px 0 0;box-shadow:0 -2px 12px rgba(60,64,67,.22);
     transition:transform .26s cubic-bezier(.2,0,0,1);
   }
-  #panel.peek{transform:translateY(calc(100% - var(--peek,232px)))}
+  #panel.peek{transform:translateY(calc(100% - var(--peek,214px)))}
   #panel.full{transform:translateY(0)}
-  .grip{display:block;width:34px;height:4px;border-radius:2px;background:var(--bd);margin:8px auto 2px;flex:0 0 auto}
-  .hd{padding:2px 12px 8px;border-bottom:none}
+  /* キーボード表示中：見えている範囲いっぱいにパネルを出し、下が切れないようにする */
+  body.kb #panel{top:0;max-height:none;border-radius:0;transition:none}
+  body.kb #panel.peek{transform:translateY(0)}
+  body.kb .p-scroll{max-height:none}
+  body.kb .grip{display:none}
+  .grip{display:block;width:34px;height:4px;border-radius:2px;background:var(--bd);margin:6px auto 0;flex:0 0 auto}
+  .hd{padding:0 6px 2px 14px;border-bottom:none}
   .hd h1{font-size:15px}
-  .p-scroll{max-height:calc(92vh - 60px)}
-  .dir{padding:6px 12px 8px}
+  .hd .ib{width:36px;height:36px}
+  .p-scroll{max-height:calc(74vh - 50px);max-height:calc(74dvh - 50px)}
+  .dir{padding:2px 10px 4px;gap:6px}
+  .rail{padding:12px 0}
+  .dfs{gap:4px}
+  .df input{padding:8px 4px 8px 12px;font-size:16px}
+  .df .ib{width:34px;height:34px}
+  .st{font-size:11px;min-height:15px}
+  .swapc{padding-top:12px}
+  .swapc .ib{width:34px;height:34px}
+  .mode{padding:6px 2px 5px;gap:1px}
+  .mode svg{width:19px;height:19px}
+  .act-row{padding:8px 10px}
+  .btn{height:40px}
+  .res{padding:0 10px 10px}
+  .rcard{margin-bottom:10px}
+  .rhead{padding:10px 12px}
+  .rdist,.rcost{font-size:20px}
+  .rbody{padding:2px 12px 8px}
+  .ln{padding:4px 0;min-height:34px;gap:8px}
+  .ln input{width:84px;padding:6px 8px}
+  .ext{padding:6px 9px}
+  .tot{padding:10px 14px;margin-top:6px}
+  .tot .v{font-size:19px}
+  .note{font-size:11px;padding:6px 12px 8px}
+  .bkd-h{padding:10px 12px}
+  .bkd-b{padding:2px 12px 12px}
+  .recf{padding:10px 12px 2px;gap:8px}
+  .recf .fld:first-child{flex:0 0 128px}
+  .recf .fld label{margin-bottom:3px}
+  .recf .fld input{padding:8px 10px}
+  .outs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 10px 10px}
+  .outs .out,.lact .out{min-width:0;height:38px;font-size:12px;padding:0 4px;gap:4px;white-space:nowrap;letter-spacing:-.02em}
+  .outs .out svg,.lact .out svg{width:14px;height:14px;flex:none}
+  .lact{padding:8px 10px 12px;gap:6px}
+  .lfil{padding:8px 12px 2px}
+  .li{padding:9px 12px}
+  .ltab{padding:9px 4px}
 }
 @media(min-width:900px){
   .grip{display:none}
@@ -890,9 +938,18 @@ const MapView={
     this.m2=L.marker([to.lat,to.lng],{icon:this.pin('d')}).addTo(this.map);
     const pts=(path&&path.length>1)?path:[[from.lat,from.lng],[to.lat,to.lng]];
     this.line=L.polyline(pts,{color:'#202124',weight:5,opacity:.85,lineJoin:'round'}).addTo(this.map);
-    const pad=window.innerWidth>=900?[60,60]:[40,40];
-    const opt={padding:pad};
-    if(window.innerWidth>=900)opt.paddingTopLeft=[468,60];
+    const wide=window.innerWidth>=900;
+    const opt={padding:wide?[60,60]:[30,30]};
+    if(wide)opt.paddingTopLeft=[468,60];
+    else{
+      // パネルに隠れる下側を余白として渡し、見えている上の帯にルートを収める
+      const p=document.getElementById('panel');
+      const hidden=p&&p.classList.contains('full')?p.offsetHeight:(p?Math.min(p.offsetHeight,240):0);
+      const free=window.innerHeight-hidden;
+      opt.paddingTopLeft=[24,Math.min(24,Math.max(8,free*0.15))];
+      opt.paddingBottomRight=[24,hidden+Math.min(24,Math.max(8,free*0.15))];
+      delete opt.padding;
+    }
     this.map.fitBounds(this.line.getBounds(),opt);
   }
 };
@@ -907,7 +964,11 @@ class Picker{
     input.addEventListener('input',()=>this.onInput());
     input.addEventListener('keydown',e=>this.onKey(e));
     input.addEventListener('blur',()=>setTimeout(()=>this.close(),200));
-    input.addEventListener('focus',()=>{if(this.items.length)this.box.classList.add('on')});
+    input.addEventListener('focus',()=>{
+      // スマホでは候補リストが画面外に隠れないよう、入力時にパネルを広げる
+      if(typeof expandPanel==='function')expandPanel();
+      if(this.items.length)this.box.classList.add('on');
+    });
   }
   onInput(){
     clearTimeout(this.timer); this.seq++;
@@ -1171,9 +1232,11 @@ function renderResult(){
     <div class="rcard">
       <div class="rhead rtop">
         <div>
-          <div class="rmain">
+          <div class="rmain">${(S.mode==='car'||S.mode==='transit')?`
+            <span class="rcost">${Core.yen(cur.total)}<small>${rt?'往復':'片道'}</small></span>
+            <span class="rtime">${cur.distanceKm.toFixed(1)} km ・ ${Core.fmtDuration(cur.durationMin)}</span>`:`
             <span class="rdist">${cur.distanceKm.toFixed(1)} km</span>
-            <span class="rtime">${Core.fmtDuration(cur.durationMin)}</span>
+            <span class="rtime">${Core.fmtDuration(cur.durationMin)}</span>`}
           </div>
           <div class="rtag">${S.mode==='transit'?'直線距離':srcTag}${rt?' ・ 往復で計算':' ・ 片道で計算'}</div>
         </div>
@@ -1300,7 +1363,7 @@ function renderList(){
     renderMonthFilter(all);
     const l=visibleHistory();
     $('sumTxt').innerHTML=`${l.length}件 ・ 合計 <b>${Core.yen(Core.sumTotal(l))}</b>`;
-    $('copyAllTxt').textContent=S.histMonth==='all'?'全件コピー':`${Core.monthLabel(S.histMonth)}分をコピー`;
+    $('copyAllTxt').textContent=S.histMonth==='all'?'全件コピー':`${Number(S.histMonth.slice(5))}月分をコピー`;
     act.style.display=l.length?'flex':'none';
     if(!l.length){body.innerHTML='<div class="empty">この月の履歴はありません</div>';return}
     body.innerHTML=l.map(h=>`
@@ -1421,8 +1484,9 @@ async function runSearch(){
   try{
     const r=await RouteService.route(S.origin,S.dest,S.mode,S.cfg.avoid);
     S.route=r; applyAuto();
-    MapView.draw(S.origin,S.dest,r.path);
     renderResult(); expandPanel();
+    MapView.draw(S.origin,S.dest,r.path);
+    showResultOnMobile();
     toast(r.source==='fallback'?'経路探索に失敗したため直線距離からの概算です':'ルートを取得しました', r.source==='fallback');
   }catch(e){
     toast('検索に失敗しました：'+e.message,true);
@@ -1458,6 +1522,14 @@ function expandPanel(){
     const p=$('panel'); p.classList.remove('peek'); p.classList.add('full');
   }
 }
+/** スマホでは結果カードが見える位置までパネル内をスクロールする（交通手段タブは上に固定） */
+function showResultOnMobile(){
+  if(window.innerWidth>=900)return;
+  const sc=$('scroll'),res=$('res'),modes=$('modes');
+  if(!sc||!res)return;
+  const top=res.offsetTop-sc.offsetTop-modes.offsetHeight-6;
+  try{sc.scrollTo({top:Math.max(0,top),behavior:'smooth'})}catch(e){sc.scrollTop=Math.max(0,top)}
+}
 function collapsePanel(){
   if(window.innerWidth<900){
     const p=$('panel'); p.classList.add('peek'); p.classList.remove('full');
@@ -1472,6 +1544,25 @@ function syncPanelMode(){
   }else if(!p.classList.contains('peek')&&!p.classList.contains('full')){
     p.classList.add(S.route?'full':'peek');
   }
+}
+/** スマホでキーボードが出たら、見えている高さに画面を合わせる（iOS Safari対策） */
+function initKeyboardFit(){
+  const vv=window.visualViewport;
+  if(!vv)return;
+  const app=$('app');
+  const fit=()=>{
+    const open=window.innerWidth<900&&vv.height<window.innerHeight-120;
+    document.body.classList.toggle('kb',open);
+    if(open){
+      app.style.top=vv.offsetTop+'px';app.style.height=vv.height+'px';app.style.bottom='auto';
+      const a=document.activeElement;
+      if(a&&a.scrollIntoView&&$('panel').contains(a))setTimeout(()=>a.scrollIntoView({block:'nearest'}),50);
+    }else{
+      app.style.top='';app.style.height='';app.style.bottom='';
+    }
+  };
+  vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit);
+  fit();
 }
 function initSheet(){
   const p=$('panel'),g=$('grip');
@@ -1670,6 +1761,7 @@ function init(){
 
   MapView.init();
   initSheet();
+  initKeyboardFit();
   syncPanelMode();
   window.addEventListener('resize',syncPanelMode);
   renderModes();
